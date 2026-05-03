@@ -62,6 +62,20 @@ python scraper.py --force    # always re-scrapes
 
 Output is also written to `slots.json` (gitignored).
 
+## Tests
+
+The default suite is offline (HTTP is mocked):
+
+```bash
+python -m unittest test_scraper -v
+```
+
+To also run the live smoke test that hits wendellaboats.com:
+
+```bash
+WENDELLA_LIVE=1 python -m unittest test_scraper -v
+```
+
 ## Notes
 
 - Wendella adds tours throughout the season - the keyword filter in
