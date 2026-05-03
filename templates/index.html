@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pete's Wendella Ticket Scraper</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <header>
+    <h1>Pete's Ticket Scraping</h1>
+    <p class="subtitle">Available time slots from wendellaboats.com</p>
+    <div class="controls">
+      <input id="filter" type="search" placeholder="Filter tours..." />
+      <label class="toggle">
+        <input id="available-only" type="checkbox" checked />
+        Show only available
+      </label>
+      <button id="refresh">Refresh</button>
+    </div>
+    <div id="status" class="status">Loading...</div>
+  </header>
+
+  <main id="tours"></main>
+
+  <template id="tour-template">
+    <section class="tour">
+      <div class="tour-head">
+        <img class="tour-image" alt="" />
+        <div>
+          <h2 class="tour-title"></h2>
+          <a class="tour-link" target="_blank" rel="noopener">View on wendellaboats.com</a>
+        </div>
+      </div>
+      <ul class="slot-list"></ul>
+    </section>
+  </template>
+
+  <script>
+    const tourTemplate = document.getElementById('tour-template');
+    const toursEl = document.getElementById('tours');
+    const statusEl = document.getElementById('status');
+    const filterEl = document.getElementById('filter');
+    const availOnlyEl = document.getElementById('available-only');
+    const refreshBtn = document.getElementById('refresh');
+
+    let lastPayload = null;
+
+    function fmtFetched(iso) {
+      try {
+        return new Date(iso).toLocaleString();
+      } catch (_) {
+        return iso;
+      }
+    }
+
+    function render() {
+      toursEl.innerHTML = '';
+      if (!lastPayload || !lastPayload.tours) return;
+
+      const filter = (filterEl.value || '').toLowerCase().trim();
+      const availOnly = availOnlyEl.checked;
+
+      let total = 0;
+      for (const tour of lastPayload.tours) {
+        if (filter && !tour.title.toLowerCase().includes(filter)) continue;
+        const slots = (tour.slots || []).filter(s => !availOnly || s.available);
+        if (slots.length === 0) continue;
+
+        const node = tourTemplate.content.cloneNode(true);
+        node.querySelector('.tour-title').textContent = tour.title;
+        const link = node.querySelector('.tour-link');
+        link.href = tour.url;
+        const img = node.querySelector('.tour-image');
+        if (tour.image) {
+          img.src = tour.image;
+        } else {
+          img.remove();
+        }
+        const list = node.querySelector('.slot-list');
+        for (const slot of slots) {
+          const li = document.createElement('li');
+          li.className = 'slot ' + (slot.available ? 'available' : 'soldout');
+          li.innerHTML = `
+            <span class="slot-title">${slot.title || '(no label)'}</span>
+            <span class="slot-price">$${slot.price || '?'}</span>
+            <span class="slot-status">${slot.available ? 'Available' : 'Sold out'}</span>
+          `;
+          list.appendChild(li);
+          total++;
+        }
+        toursEl.appendChild(node);
+      }
+
+      const cacheTag = lastPayload.from_cache ? ' (cached)' : '';
+      statusEl.textContent = `${total} slots across ${toursEl.children.length} tours · fetched ${fmtFetched(lastPayload.fetched_at)} via ${lastPayload.source}${cacheTag}`;
+    }
+
+    async function load(force) {
+      statusEl.textContent = force ? 'Refreshing from wendellaboats.com...' : 'Loading...';
+      refreshBtn.disabled = true;
+      try {
+        const url = force ? '/api/slots?force=1' : '/api/slots';
+        const resp = await fetch(url);
+        const data = await resp.json();
+        if (!resp.ok) {
+          statusEl.textContent = 'Error: ' + (data.error || resp.statusText);
+          return;
+        }
+        lastPayload = data;
+        render();
+      } catch (err) {
+        statusEl.textContent = 'Error: ' + err.message;
+      } finally {
+        refreshBtn.disabled = false;
+      }
+    }
+
+    filterEl.addEventListener('input', render);
+    availOnlyEl.addEventListener('change', render);
+    refreshBtn.addEventListener('click', () => load(true));
+
+    load(false);
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+requests>=2.31
+flask>=3.0
+cloudscraper>=1.2.71
+# playwright is optional - uncomment if you need a real headless browser
+# fallback. After installing, run: python -m playwright install chromium
+# playwright>=1.44
